@@ -1,0 +1,278 @@
+1.Find top 10 customers by total spending.
+
+2.Show monthly revenue trend for the past 12 months.
+
+3.Identify the most returned products.
+
+4.Find the top-selling category in Q2 of this year.
+
+5.Show revenue contribution by payment method.
+
+6.Find customers who haven’t purchased in the last 90 days.
+
+7.List the products with the highest profit margins.
+
+8.Find orders with late deliveries (delivery_date > shipped_date + 7 days).
+
+9.Show the average shipping cost per courier company.
+
+10.Find total refunds issued in the last year.
+
+11.Show the best-selling product in each category.
+
+12.Find the percentage of COD orders vs online payments.
+
+13.Show the month with the highest number of orders.
+
+14.Find suppliers who supply more than 5 products.
+
+15.Show total revenue, cost, and profit for each category.
+
+16.Identify customers who only bought once.
+
+17.Show products with stock less than 10.
+
+18.Find the highest discount given in the last month.
+
+19.Show orders that have both shipped and returned items.
+
+20.Find the top 5 products by total quantity sold.
+
+21.Show daily sales trend for the last 30 days.
+
+22.Find customers from the same city who spent more than ₹50,000.
+
+23.Show revenue per supplier.
+
+24.Find average delivery time per courier.
+
+25.Identify orders that were returned within 7 days of delivery.
+
+26.Show customers who have ordered in at least 3 different categories.
+
+27.Find the profit per order.
+
+28.Show which category has the highest refund rate.
+
+29.Find the best-selling product in the Electronics category.
+
+30.Show total number of unique products sold each month.
+
+---------------------------------------------------------------
+
+-- 1. Find top 10 customers by total spending
+SELECT customer_id, SUM(total_amount) AS total_spent
+FROM orders
+GROUP BY customer_id
+ORDER BY total_spent DESC
+LIMIT 10;
+
+-- 2. Show monthly revenue trend for the past 12 months
+SELECT DATE_FORMAT(order_date, '%Y-%m') AS month, SUM(total_amount) AS revenue
+FROM orders
+WHERE order_date >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
+GROUP BY month
+ORDER BY month;
+
+-- 3. Identify the most returned products
+SELECT product_id, COUNT(*) AS return_count
+FROM returns
+GROUP BY product_id
+ORDER BY return_count DESC
+LIMIT 10;
+
+-- 4. Find the top-selling category in Q2 of this year
+SELECT c.category_name, SUM(oi.quantity) AS total_sold
+FROM order_items oi
+JOIN products p ON oi.product_id = p.product_id
+JOIN categories c ON p.category_id = c.category_id
+JOIN orders o ON oi.order_id = o.order_id
+WHERE QUARTER(o.order_date) = 2 AND YEAR(o.order_date) = YEAR(CURDATE())
+GROUP BY c.category_name
+ORDER BY total_sold DESC
+LIMIT 1;
+
+-- 5. Show revenue contribution by payment method
+SELECT payment_method, SUM(total_amount) AS revenue
+FROM orders
+GROUP BY payment_method;
+
+-- 6. Find customers who haven’t purchased in the last 90 days
+SELECT customer_id, customer_name
+FROM customers
+WHERE customer_id NOT IN (
+    SELECT DISTINCT customer_id
+    FROM orders
+    WHERE order_date >= DATE_SUB(CURDATE(), INTERVAL 90 DAY)
+);
+
+-- 7. List the products with the highest profit margins
+SELECT product_id, product_name, (price - cost_price) AS profit_margin
+FROM products
+ORDER BY profit_margin DESC
+LIMIT 10;
+
+-- 8. Find orders with late deliveries (delivery_date > shipped_date + 7 days)
+SELECT order_id, delivery_date, shipped_date
+FROM orders
+WHERE delivery_date > DATE_ADD(shipped_date, INTERVAL 7 DAY);
+
+-- 9. Show the average shipping cost per courier company
+SELECT courier_company, AVG(shipping_cost) AS avg_shipping_cost
+FROM orders
+GROUP BY courier_company;
+
+-- 10. Find total refunds issued in the last year
+SELECT SUM(refund_amount) AS total_refunds
+FROM refunds
+WHERE refund_date >= DATE_SUB(CURDATE(), INTERVAL 1 YEAR);
+
+-- 11. Show the best-selling product in each category
+SELECT category_id, product_id, SUM(quantity) AS total_sold
+FROM order_items
+JOIN products USING(product_id)
+GROUP BY category_id, product_id
+HAVING total_sold = (
+    SELECT MAX(total_qty) FROM (
+        SELECT category_id, SUM(quantity) AS total_qty
+        FROM order_items
+        JOIN products USING(product_id)
+        GROUP BY category_id, product_id
+    ) AS sub
+    WHERE sub.category_id = products.category_id
+);
+
+-- 12. Find the percentage of COD orders vs online payments
+SELECT payment_method,
+       COUNT(*) * 100.0 / (SELECT COUNT(*) FROM orders) AS percentage
+FROM orders
+GROUP BY payment_method;
+
+-- 13. Show the month with the highest number of orders
+SELECT DATE_FORMAT(order_date, '%Y-%m') AS month, COUNT(*) AS total_orders
+FROM orders
+GROUP BY month
+ORDER BY total_orders DESC
+LIMIT 1;
+
+-- 14. Find suppliers who supply more than 5 products
+SELECT supplier_id, COUNT(product_id) AS total_products
+FROM products
+GROUP BY supplier_id
+HAVING total_products > 5;
+
+-- 15. Show total revenue, cost, and profit for each category
+SELECT c.category_name,
+       SUM(oi.quantity * p.price) AS total_revenue,
+       SUM(oi.quantity * p.cost_price) AS total_cost,
+       SUM(oi.quantity * (p.price - p.cost_price)) AS total_profit
+FROM order_items oi
+JOIN products p ON oi.product_id = p.product_id
+JOIN categories c ON p.category_id = c.category_id
+GROUP BY c.category_name;
+
+-- 16. Identify customers who only bought once
+SELECT customer_id, COUNT(order_id) AS order_count
+FROM orders
+GROUP BY customer_id
+HAVING order_count = 1;
+
+-- 17. Show products with stock less than 10
+SELECT product_id, product_name, stock
+FROM products
+WHERE stock < 10;
+
+-- 18. Find the highest discount given in the last month
+SELECT MAX(discount) AS highest_discount
+FROM order_items
+WHERE order_date >= DATE_SUB(CURDATE(), INTERVAL 1 MONTH);
+
+-- 19. Show orders that have both shipped and returned items
+SELECT DISTINCT o.order_id
+FROM orders o
+JOIN order_items oi ON o.order_id = oi.order_id
+JOIN returns r ON oi.order_item_id = r.order_item_id;
+
+-- 20. Find the top 5 products by total quantity sold
+SELECT product_id, SUM(quantity) AS total_sold
+FROM order_items
+GROUP BY product_id
+ORDER BY total_sold DESC
+LIMIT 5;
+
+-- 21. Show daily sales trend for the last 30 days
+SELECT DATE(order_date) AS day, SUM(total_amount) AS sales
+FROM orders
+WHERE order_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+GROUP BY day
+ORDER BY day;
+
+-- 22. Find customers from the same city who spent more than ₹50,000
+SELECT city, customer_id, SUM(total_amount) AS total_spent
+FROM customers
+JOIN orders USING(customer_id)
+GROUP BY city, customer_id
+HAVING total_spent > 50000;
+
+-- 23. Show revenue per supplier
+SELECT supplier_id, SUM(oi.quantity * p.price) AS revenue
+FROM order_items oi
+JOIN products p ON oi.product_id = p.product_id
+GROUP BY supplier_id;
+
+-- 24. Find average delivery time per courier
+SELECT courier_company, AVG(DATEDIFF(delivery_date, shipped_date)) AS avg_delivery_days
+FROM orders
+GROUP BY courier_company;
+
+-- 25. Identify orders that were returned within 7 days of delivery
+SELECT r.order_id
+FROM returns r
+JOIN orders o ON r.order_id = o.order_id
+WHERE DATEDIFF(r.return_date, o.delivery_date) <= 7;
+
+-- 26. Show customers who have ordered in at least 3 different categories
+SELECT customer_id, COUNT(DISTINCT category_id) AS category_count
+FROM orders o
+JOIN order_items oi ON o.order_id = oi.order_id
+JOIN products p ON oi.product_id = p.product_id
+GROUP BY customer_id
+HAVING category_count >= 3;
+
+-- 27. Find the profit per order
+SELECT o.order_id, SUM(oi.quantity * (p.price - p.cost_price)) AS profit
+FROM orders o
+JOIN order_items oi ON o.order_id = oi.order_id
+JOIN products p ON oi.product_id = p.product_id
+GROUP BY o.order_id;
+
+-- 28. Show which category has the highest refund rate
+SELECT c.category_name,
+       (COUNT(r.return_id) * 1.0 / COUNT(oi.order_item_id)) * 100 AS refund_rate
+FROM order_items oi
+JOIN products p ON oi.product_id = p.product_id
+JOIN categories c ON p.category_id = c.category_id
+LEFT JOIN returns r ON oi.order_item_id = r.order_item_id
+GROUP BY c.category_name
+ORDER BY refund_rate DESC
+LIMIT 1;
+
+-- 29. Find the best-selling product in the Electronics category
+SELECT p.product_name, SUM(oi.quantity) AS total_sold
+FROM order_items oi
+JOIN products p ON oi.product_id = p.product_id
+JOIN categories c ON p.category_id = c.category_id
+WHERE c.category_name = 'Electronics'
+GROUP BY p.product_name
+ORDER BY total_sold DESC
+LIMIT 1;
+
+-- 30. Show total number of unique products sold each month
+SELECT DATE_FORMAT(o.order_date, '%Y-%m') AS month,
+       COUNT(DISTINCT oi.product_id) AS unique_products_sold
+FROM orders o
+JOIN order_items oi ON o.order_id = oi.order_id
+GROUP BY month
+ORDER BY month;
+
+-------------------------------------------------------------------------
